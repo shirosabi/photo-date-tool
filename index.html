@@ -1,19 +1,460 @@
 <!doctype html>
 <html lang="ja">
+
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Test</title>
-</head>
-<body>
-  <h1>動作確認用</h1>
-  <button id="test">ボタン</button>
-  <p id="result"></p>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>日付焼き込み</title>
+     <style>
+      @font-face {
+        font-family: "DSEG7ModernMini";
+        src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Modern-MINI/DSEG7ModernMini-Regular.woff2")
+          format("woff2");
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+      }
 
-  <script>
-    document.querySelector('#test').addEventListener('click', () => {
-      document.querySelector('#result').textContent = 'JavaScriptが動きました。';
-    });
-  </script>
+      :root {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        color: #eee;
+        background: #131518;
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        max-width: 760px;
+        padding: 22px 16px 60px;
+        margin: auto;
+      }
+
+      h1 {
+        font-size: 23px;
+        margin: 0 0 8px;
+      }
+
+      p {
+        color: #aaa;
+        line-height: 1.6;
+      }
+
+      .panel {
+        background: #22262b;
+        border: 1px solid #393f47;
+        border-radius: 15px;
+        padding: 16px;
+        margin: 16px 0;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+        margin: 12px 0;
+      }
+
+      label {
+        font-size: 13px;
+        color: #cbd0d6;
+      }
+
+      input,
+      select,
+      button {
+        font: inherit;
+        min-height: 44px;
+        border-radius: 9px;
+        border: 1px solid #515963;
+        background: #343a42;
+        color: white;
+        padding: 8px 10px;
+      }
+
+      input[type="file"] {
+        width: 100%;
+        font-size: 13px;
+      }
+
+      input[type="color"] {
+        width: 80px;
+        height: 45px;
+        padding: 4px;
+      }
+
+      input[type="range"] {
+        padding: 0;
+        width: 100%;
+      }
+
+      button {
+        background: #e7edf5;
+        color: #16191c;
+        font-weight: 700;
+        width: 100%;
+        border: 0;
+      }
+
+      button:disabled {
+        opacity: 0.4;
+      }
+
+      canvas {
+        width: 100%;
+        height: auto;
+        border-radius: 10px;
+        background: #070708;
+        display: block;
+      }
+
+      small {
+        color: #9ba6b1;
+        line-height: 1.5;
+        display: block;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      #status {
+        font-size: 13px;
+        color: #f2cb88;
+      }
+
+      a {
+        color: #a8d2ff;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>日付焼き込み</h1>
+    <p>
+      画像の撮影日を読み取り、黒背景に描いた日付を「覆い焼き（リニア）」で合成。写真はブラウザ内で処理します。
+    </p>
+    <div class="panel">
+      <div class="field">
+        <label for="file">① 写真を選択</label
+        ><input id="file" type="file" accept="image/*,.heic,.heif" />
+      </div>
+      <div id="status" role="status">写真を選んでください。</div>
+      <div class="field">
+        <label for="date">② 撮影日（自動取得できない場合は手入力）</label
+        ><input id="date" type="date" />
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="format">日付形式</label
+          ><select id="format">
+            <option value="dot">2026.11.17</option>
+            <option value="dash">2026-11-17</option>
+            <option value="slash">2026/11/17</option>
+            <option value="retro" selected>'26 11 17</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="color">文字色</label
+          ><input id="color" type="color" value="#ff9f43" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="place">配置</label
+          ><select id="place">
+            <option value="br">右下</option>
+            <option value="bl">左下</option>
+            <option value="tr">右上</option>
+            <option value="tl">左上</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="font">文字サイズ（画像幅比 %）</label
+          ><input
+            id="font"
+            type="number"
+            min="1"
+            max="15"
+            step="0.2"
+            value="2"
+          />
+        </div>
+      </div>
+      <div class="field">
+        <label for="margin">余白（画像幅比 %）</label
+        ><input
+          id="margin"
+          type="range"
+          min="1"
+          max="12"
+          step="0.5"
+          value="4"
+        />
+      </div>
+      <small
+        >合成モード：覆い焼き（リニア）／出力：JPEG。元の写真は変更しません。撮影日を自動取得するには通信が必要です（EXIF解析用ライブラリの読み込みのみ）。</small
+      >
+    </div>
+    <div class="panel">
+      <canvas id="preview" width="960" height="540"></canvas>
+      <div style="height: 14px"></div>
+      <button id="save" disabled>③ 合成画像を保存・共有</button>
+    </div>
+    <footer>
+      <small>
+        フォント：
+        <a href="https://github.com/keshikan/DSEG" target="_blank" rel="noopener noreferrer">DSEG Font Family</a>
+        ／
+        <a href="https://scripts.sil.org/OFL" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a>
+      </small>
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+    <script>
+      // 操作可能な要素をIDからまとめて取得する。
+      const ids = [
+        "file",
+        "date",
+        "format",
+        "color",
+        "place",
+        "font",
+        "margin",
+      ];
+      const el = Object.fromEntries(
+        ids.map((x) => [x, document.getElementById(x)]),
+      );
+
+      // プレビュー表示と保存に使用するキャンバス。
+      const canvas = document.getElementById("preview"),
+        ctx = canvas.getContext("2d");
+      const status = document.getElementById("status"),
+        save = document.getElementById("save");
+      let img = null,
+        filename = "photo",
+        fontReady = false;
+
+      // DSEGフォントを読み込み、読み込み完了後にプレビューと保存を有効化する。
+      const fontPromise = document.fonts
+        .load('400 16px "DSEG7ModernMini"')
+        .then((faces) => {
+          if (!faces.length) throw new Error("DSEG font was not loaded");
+          fontReady = true;
+          if (img) {
+            render();
+            save.disabled = false;
+          }
+        })
+        .catch(() => {
+          fontReady = false;
+          save.disabled = true;
+          status.textContent =
+            "DSEGフォントを読み込めませんでした。通信状態を確認して再読み込みしてください。";
+        });
+
+      // EXIFから撮影日を取得し、日付入力欄で使える形式に変換する。
+      function parsedDate(o) {
+        const v =
+          o?.DateTimeOriginal ||
+          o?.CreateDate ||
+          o?.DateTimeDigitized ||
+          o?.DateTime;
+        if (!v) return null;
+        if (v instanceof Date) {
+          if (isNaN(v)) return null;
+          return [
+            v.getFullYear(),
+            String(v.getMonth() + 1).padStart(2, "0"),
+            String(v.getDate()).padStart(2, "0"),
+          ].join("-");
+        }
+        const m = String(v).match(/(\d{4})[:\-](\d{2})[:\-](\d{2})/);
+        return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+      }
+
+      // 選択された形式に合わせて、キャンバスへ描画する文字列を作成する。
+      function dateText() {
+        const s = el.date.value;
+        if (!s) return "";
+        const [y, m, d] = s.split("-");
+        switch (el.format.value) {
+          case "dash":
+            return `${y}-${m}-${d}`;
+          case "slash":
+            return `${y}/${m}/${d}`;
+          case "retro":
+            return `'${y.slice(-2)}　${String(Number(m)).padStart(2, "　")}　${String(Number(d)).padStart(2, "　")}`;
+          default:
+            return `${y}.${m}.${d}`;
+        }
+      }
+
+      // 元画像を表示したキャンバスに、日付文字とぼかし効果を合成する。
+      function render() {
+        if (!img || !fontReady) return;
+        const w = img.naturalWidth,
+          h = img.naturalHeight;
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.drawImage(img, 0, 0, w, h);
+        const t = dateText();
+        if (!t) return;
+
+        // 日付文字を一時キャンバスへ描画する。
+        const tmp = document.createElement("canvas");
+        tmp.width = w;
+        tmp.height = h;
+        const tx = tmp.getContext("2d");
+        tx.fillStyle = "#000";
+        tx.fillRect(0, 0, w, h);
+        const size = Math.max(8, Math.round((w * Number(el.font.value)) / 100));
+        const pad = (w * Number(el.margin.value)) / 100;
+        tx.font = `400 ${size}px "DSEG7ModernMini"`;
+        tx.letterSpacing = `${size * 0.08}px`;
+        tx.textBaseline = "middle";
+        tx.textAlign = el.place.value.endsWith("r") ? "right" : "left";
+        tx.fillStyle = el.color.value;
+        const x = el.place.value.endsWith("r") ? w - pad : pad;
+        const y = el.place.value.startsWith("b")
+          ? h - pad - size * 0.48
+          : pad + size * 0.55;
+
+        // 固定の -10度で文字を斜めに傾ける。
+        const italicRadians = (-10 * Math.PI) / 180;
+        const skew = Math.tan(italicRadians);
+        tx.setTransform(1, 0, skew, 1, -skew * y, 0);
+        tx.fillText(t, x, y);
+
+        // メインの文字を覆い焼き合成モードで重ねる。
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(tmp, 0, 0);
+
+        // 隣接する複数方向へぼかした文字を描き、発光した表示を作る。
+        const blurred = document.createElement("canvas");
+        blurred.width = w;
+        blurred.height = h;
+        const bx = blurred.getContext("2d");
+        bx.fillStyle = "#000";
+        bx.fillRect(0, 0, w, h);
+        bx.font = `600 ${size}px "DSEG7ModernMini"`;
+        bx.letterSpacing = `${size * 0.08}px`;
+        bx.textBaseline = "middle";
+        bx.textAlign = el.place.value.endsWith("r") ? "right" : "left";
+        bx.fillStyle = el.color.value;
+        bx.setTransform(1, 0, skew, 1, -skew * y, 0);
+        const blurAndOffset = Math.max(1, size * 0.03);
+        bx.filter = `blur(${blurAndOffset}px)`;
+        ctx.globalAlpha = 0.4;
+        bx.fillText(t, x - blurAndOffset, y - blurAndOffset);
+        bx.fillText(t, x + blurAndOffset, y - blurAndOffset);
+        bx.fillText(t, x - blurAndOffset, y + blurAndOffset);
+        bx.fillText(t, x + blurAndOffset, y + blurAndOffset);
+        bx.filter = "none";
+        ctx.drawImage(blurred, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+      }
+
+      // 写真の読み込み、EXIF解析、プレビュー更新を行う。
+      async function openFile(file) {
+        if (!file) return;
+        status.textContent = "画像と撮影日時を読み込み中…";
+        save.disabled = true;
+        try {
+          const url = URL.createObjectURL(file);
+          const photo = new Image();
+          await new Promise((resolve, reject) => {
+            photo.onload = resolve;
+            photo.onerror = reject;
+            photo.src = url;
+          });
+          if (img && img._url) URL.revokeObjectURL(img._url);
+          photo._url = url;
+          img = photo;
+          filename = file.name.replace(/\.[^.]+$/, "");
+          let d = null;
+          try {
+            if (window.exifr)
+              d = parsedDate(
+                await exifr.parse(file, { tiff: true, exif: true }),
+              );
+          } catch (e) {}
+          if (d) {
+            el.date.value = d;
+            status.textContent = "撮影日を自動取得しました。";
+          } else {
+            el.date.value = "";
+            status.textContent =
+              "撮影日を取得できませんでした。日付を手入力してください（メタデータなし・HEIC変換などの場合）。";
+          }
+          await fontPromise;
+          if (!fontReady) {
+            status.textContent =
+              "DSEGフォントを読み込めませんでした。通信状態を確認して再読み込みしてください。";
+            return;
+          }
+          render();
+          save.disabled = false;
+        } catch (e) {
+          status.textContent =
+            "この形式の画像を開けませんでした。JPEGなどに変換して試してください。";
+        }
+      }
+
+      // 写真選択時と設定変更時にプレビューを再描画する。
+      el.file.addEventListener("change", (e) => openFile(e.target.files[0]));
+      for (const key of ids.filter((x) => x !== "file"))
+        el[key].addEventListener("input", () => {
+          render();
+        });
+
+      // 合成画像をJPEGとして共有またはダウンロードする。
+      save.onclick = () => {
+        if (!img || !fontReady) return;
+        canvas.toBlob(
+          async (blob) => {
+            if (!blob) return;
+            const file = new File([blob], filename + "_date.jpg", {
+              type: "image/jpeg",
+            });
+            if (navigator.canShare?.({ files: [file] })) {
+              try {
+                await navigator.share({ files: [file] });
+                return;
+              } catch (e) {
+                if (e.name === "AbortError") return;
+              }
+            }
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = file.name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+          },
+          "image/jpeg",
+          0.94,
+        );
+      };
+
+      // 画像選択前のキャンバスに案内テキストを表示する。
+      ctx.fillStyle = "#24282d";
+      ctx.fillRect(0, 0, 960, 540);
+      ctx.fillStyle = "#a5adb8";
+      ctx.font = "25px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ここにプレビューが表示されます", 480, 270);
+    </script>
 </body>
+
 </html>
